@@ -44,8 +44,12 @@ var APP_URL = 'https://script.google.com/macros/s/AKfycbxvnlN2IsML0dANAC0XwZQWAw
     document.body.innerHTML = '<div id="cfg"><h2>Almost there</h2><p>Open <code>index.html</code> and paste the Admin app link (it ends in <code>/exec</code>) into the line that starts with <code>var APP_URL</code>.</p></div>';
     return;
   }
-  function open() { frame.src = APP_URL + (APP_URL.indexOf('?') < 0 ? '?' : '&') + 'home=1&t=' + Date.now(); }
+  // reloading replaces the page inside the frame, so it does not add a step to the Back button
+  function open(again) { var u = APP_URL + (APP_URL.indexOf('?') < 0 ? '?' : '&') + 'home=1&t=' + Date.now(); if (again) { try { frame.contentWindow.location.replace(u); return; } catch (e) { } } frame.src = u; }
   frame.addEventListener('load', function () { setTimeout(function () { ld.classList.add('gone'); }, 400); });
+  // credentialless (on the iframe above): the app opens without the phone's Google accounts, like an Incognito tab.
+  // Google's web apps break when the browser is signed in to Google (especially with more than one account).
+  // The app's own sign-in key is kept by this page instead (below).
   // The app runs inside Google's frames. It asks this page for the saved sign-in key, and tells it about new or removed keys,
   // so a phone stays signed in. Only messages from Google's app frames inside this page are accepted.
   function fromApp(e) {
@@ -53,11 +57,15 @@ var APP_URL = 'https://script.google.com/macros/s/AKfycbxvnlN2IsML0dANAC0XwZQWAw
     var w = e.source; for (var i = 0; i < 6 && w; i++) { if (w === frame.contentWindow) return true; if (w === w.parent) break; w = w.parent; }
     return false;
   }
+  function barColor(c) { var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', c); }
+  try { var bc = localStorage.getItem('srcBar'); if (bc && /^#[0-9a-fA-F]{6}$/.test(bc)) barColor(bc); } catch (x) { }
   window.addEventListener('message', function (e) {
     var d = e.data; if (!d || !d.srcapp || !fromApp(e)) return;
     if (d.hello) { e.source.postMessage({ srcapp: 1, token: get() }, e.origin); return; }
     if ('token' in d) set(d.token || '');
-    if (d.reload) { ld.classList.remove('gone'); open(); }
+    if (d.reload) { ld.classList.remove('gone'); open(true); }
+    // the app's colour theme: colour of the bar at the top of the app window (remembered for the next opening)
+    if (d.color && /^#[0-9a-fA-F]{6}$/.test(d.color)) { barColor(d.color); try { localStorage.setItem('srcBar', d.color); } catch (x) { } }
   });
   open();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
