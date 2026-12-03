@@ -13,12 +13,20 @@
 <meta name="apple-mobile-web-app-title" content="SRC">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
-:root{--bg:#eef1ee;--ink:#1d2928;--mut:#6a7776;--acc:#008cd7}
-@media (prefers-color-scheme:dark){:root{--bg:#141b1b;--ink:#e6eeec;--mut:#8fa09d;--acc:#58b8b1}}
+:root{--bg:#eef1ee;--ink:#1d2928;--mut:#6a7776;--line:#dfe5e3;--tile:#1f6f6b;--tileLine:#f1d36b;--tileBar:#1f6f6b}
+:root[data-brand="blue"]{--bg:#fffef7;--mut:#4f6584;--line:#d9edf7;--tile:#008cd7;--tileLine:#ffdd00;--tileBar:#006ba8}
+:root[data-brand="green"]{--bg:#fffef7;--mut:#4f6584;--line:#d9edf7;--tile:#4e8a2a;--tileLine:#ffdd00;--tileBar:#4e8a2a}
+:root[data-brand="navy"]{--bg:#f0fbff;--mut:#4f6584;--line:#d9edf7;--tile:#25396a;--tileLine:#ffdd00;--tileBar:#008cd7}
+@media (prefers-color-scheme:dark){:root,:root[data-brand]{--bg:#141b1b;--ink:#e6eeec;--mut:#8fa09d;--line:#2a3534}}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #app{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
 #ld{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:2;transition:opacity .3s}
-#ld img{width:64px;height:64px;border-radius:16px}
+#ld .bi{width:64px;height:64px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:var(--tile)}
+#ld .bi b{font:700 20px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;letter-spacing:.4px}#ld .bi i{display:block;width:18px;height:3px;border-radius:2px;background:var(--tileLine)}
+#ld .bbar{position:absolute;left:50%;top:calc(50% + 66px);margin-left:-70px;width:140px;height:4px;border-radius:4px;background:var(--line);overflow:hidden}
+#ld .bbar i{position:absolute;inset:0 auto 0 0;width:40%;border-radius:4px;background:var(--tileBar);animation:ldslide 1.1s ease-in-out infinite}
+@keyframes ldslide{0%{left:-40%}100%{left:100%}}
+@media (prefers-reduced-motion:reduce){#ld .bbar i{animation:none;width:100%}}
 #ld.gone{opacity:0;pointer-events:none}
 #ld small{color:var(--mut)}
 #cfg{max-width:420px;margin:60px auto;padding:0 20px}
@@ -26,13 +34,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1
 </style>
 </head>
 <body>
-<div id="ld"><img src="icon-192.png" alt=""><small>Opening SRC…</small></div>
+<script>try{var b=localStorage.getItem('srcBrandH');document.documentElement.setAttribute('data-brand',b===null?'blue':b)}catch(e){document.documentElement.setAttribute('data-brand','blue')}</script>
+<div id="ld"><div class="bi" aria-hidden="true"><b>SRC</b><i></i></div><small>Opening SRC…</small><span class="bbar"><i></i></span></div>
 <iframe id="app" title="SRC" allow="clipboard-write" credentialless></iframe>
 <script>
 // ============================================================
 // The only line to change: the web app address of the "Admin app"
 // deployment (Apps Script > Deploy > Manage deployments). It ends in /exec.
-var APP_URL = 'https://script.google.com/macros/s/AKfycbxvnlN2IsML0dANAC0XwZQWAwtDEE7DLPKSXm76dCcL7WAGFZ1RMzHOixl0j244E-Hp/exec';
+var APP_URL = 'PASTE_THE_ADMIN_APP_LINK_HERE';
 // ============================================================
 
 (function () {
@@ -45,7 +54,9 @@ var APP_URL = 'https://script.google.com/macros/s/AKfycbxvnlN2IsML0dANAC0XwZQWAw
     return;
   }
   // reloading replaces the page inside the frame, so it does not add a step to the Back button
-  function open(again) { var u = APP_URL + (APP_URL.indexOf('?') < 0 ? '?' : '&') + 'home=1&t=' + Date.now(); if (again) { try { frame.contentWindow.location.replace(u); return; } catch (e) { } } frame.src = u; }
+  // ?mod=kitchen opens that module in this window (so each tab or window can have its own module); ?hub=1 shows the start page
+  var q = new URLSearchParams(location.search), MOD = /^[a-z][a-z0-9_-]{1,30}$/.test(q.get('mod') || '') ? q.get('mod') : '', HUB = !!q.get('hub');
+  function open(again) { var u = APP_URL + (APP_URL.indexOf('?') < 0 ? '?' : '&') + 'home=1' + (MOD ? '&mod=' + MOD : '') + (HUB ? '&hub=1' : '') + '&t=' + Date.now(); HUB = false; if (again) { try { frame.contentWindow.location.replace(u); return; } catch (e) { } } frame.src = u; }
   frame.addEventListener('load', function () { setTimeout(function () { ld.classList.add('gone'); }, 400); });
   // credentialless (on the iframe above): the app opens without the phone's Google accounts, like an Incognito tab.
   // Google's web apps break when the browser is signed in to Google (especially with more than one account).
@@ -61,11 +72,16 @@ var APP_URL = 'https://script.google.com/macros/s/AKfycbxvnlN2IsML0dANAC0XwZQWAw
   try { var bc = localStorage.getItem('srcBar'); if (bc && /^#[0-9a-fA-F]{6}$/.test(bc)) barColor(bc); } catch (x) { }
   window.addEventListener('message', function (e) {
     var d = e.data; if (!d || !d.srcapp || !fromApp(e)) return;
-    if (d.hello) { e.source.postMessage({ srcapp: 1, token: get() }, e.origin); return; }
+    if (d.hello) { e.source.postMessage({ srcapp: 1, token: get(), href: location.origin + location.pathname }, e.origin); return; }
     if ('token' in d) set(d.token || '');
-    if (d.reload) { ld.classList.remove('gone'); open(true); }
+    if (d.reload) {
+      if ('mod' in d) { MOD = /^[a-z][a-z0-9_-]{1,30}$/.test(d.mod || '') ? d.mod : ''; HUB = !!d.hub; try { history.replaceState(null, '', location.pathname + (MOD ? '?mod=' + MOD : '')); } catch (x) { } }
+      ld.classList.remove('gone'); open(true);
+    }
     // the app's colour theme: colour of the bar at the top of the app window (remembered for the next opening)
     if (d.color && /^#[0-9a-fA-F]{6}$/.test(d.color)) { barColor(d.color); try { localStorage.setItem('srcBar', d.color); } catch (x) { } }
+    // the theme name too, so this page's own loading screen matches the theme the next time the app is opened
+    if ('brand' in d && /^(|blue|green|navy)$/.test(String(d.brand))) { try { localStorage.setItem('srcBrandH', d.brand); } catch (x) { } document.documentElement.setAttribute('data-brand', d.brand); }
   });
   open();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () { });
